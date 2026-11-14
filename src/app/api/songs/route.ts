@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { connectDb } from "@/config/connectDb";
 import { Song } from "@/models/song.model";
 
 export async function GET(request: NextRequest) {
+  await connection();
   try {
     await connectDb();
 

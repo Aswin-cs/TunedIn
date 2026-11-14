@@ -12,6 +12,19 @@ import StudioLoadingScreen from "@/components/StudioLoadingScreen";
 import DragSlider from "@/components/DragSlider";
 import styles from "./page.module.css";
 
+interface SessionUserCustom {
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+  avatar?: string;
+  username?: string;
+}
+
+interface UploadUserObject {
+  username?: string;
+  name?: string;
+}
+
 export default function HomePage() {
   const { data: session, status } = useSession();
 
@@ -304,6 +317,8 @@ export default function HomePage() {
                 <span>
                   {isLoadingSongs
                     ? "Syncing DB..."
+                    : dbError
+                    ? "Sync Error"
                     : `${dbSongs.length} Cloud Masters Active`}
                 </span>
               </div>
@@ -312,25 +327,32 @@ export default function HomePage() {
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                   <Link href="/profile" className={styles.profileBadgeLink} title="Curator Profile">
                     <div className={styles.avatarMini}>
-                      {((session.user as any).avatar || session.user.image) && !navAvatarFailed ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={((session.user as any).avatar || session.user.image) as string}
-                          alt="Profile"
-                          className={styles.avatarMiniImg}
-                          referrerPolicy="no-referrer"
-                          onError={() => setNavAvatarFailed(true)}
-                        />
-                      ) : (session.user as any).username ? (
-                        (session.user as any).username.slice(0, 2).toUpperCase()
-                      ) : session.user.name ? (
-                        session.user.name.slice(0, 2).toUpperCase()
-                      ) : (
-                        "TI"
-                      )}
+                      {(() => {
+                        const userObj = session.user as SessionUserCustom;
+                        const avatarSrc = userObj.avatar || userObj.image;
+                        if (avatarSrc && !navAvatarFailed) {
+                          return (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={avatarSrc}
+                              alt="Profile"
+                              className={styles.avatarMiniImg}
+                              referrerPolicy="no-referrer"
+                              onError={() => setNavAvatarFailed(true)}
+                            />
+                          );
+                        }
+                        if (userObj.username) {
+                          return userObj.username.slice(0, 2).toUpperCase();
+                        }
+                        if (userObj.name) {
+                          return userObj.name.slice(0, 2).toUpperCase();
+                        }
+                        return "TI";
+                      })()}
                     </div>
                     <span className={styles.profileNameMini}>
-                      @{(session.user as any).username || session.user.name || "Curator"}
+                      @{((session.user as SessionUserCustom).username || session.user.name || "Curator")}
                     </span>
                   </Link>
                   <button
@@ -723,8 +745,8 @@ export default function HomePage() {
               <span className={styles.specValue}>
                 {typeof currentTrack.uploadUser === "object" &&
                 currentTrack.uploadUser &&
-                "username" in (currentTrack.uploadUser as any)
-                  ? `@${(currentTrack.uploadUser as any).username}`
+                "username" in (currentTrack.uploadUser as UploadUserObject)
+                  ? `@${(currentTrack.uploadUser as UploadUserObject).username}`
                   : "@Curator"}
               </span>
             </div>
