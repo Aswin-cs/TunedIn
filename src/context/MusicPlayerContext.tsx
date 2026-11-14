@@ -9,7 +9,7 @@ import React, {
   useCallback,
   ReactNode,
 } from "react";
-import { Track, TRACKS_DATA } from "@/data/tracks";
+import { Track, DEFAULT_STANDBY_TRACK } from "@/data/tracks";
 import PipFloatingPlayer from "@/components/PipFloatingPlayer";
 
 export interface MusicPlayerContextType {
@@ -68,13 +68,11 @@ function copyStylesToWindow(sourceDoc: Document, targetDoc: Document) {
 }
 
 export function MusicPlayerProvider({ children }: { children: ReactNode }) {
-  const [queue, setQueueState] = useState<Track[]>(TRACKS_DATA);
-  const [currentTrack, setCurrentTrack] = useState<Track>(TRACKS_DATA[0]);
+  const [queue, setQueueState] = useState<Track[]>([]);
+  const [currentTrack, setCurrentTrack] = useState<Track>(DEFAULT_STANDBY_TRACK);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [currentTimeSec, setCurrentTimeSec] = useState<number>(0);
-  const [durationSec, setDurationSec] = useState<number>(
-    TRACKS_DATA[0]?.durationSeconds || 180
-  );
+  const [durationSec, setDurationSec] = useState<number>(0);
   const [progress, setProgress] = useState<number>(0);
   const [volume, setVolumeState] = useState<number>(80);
   const [isMuted, setIsMuted] = useState<boolean>(false);
@@ -385,7 +383,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   );
 
   const nextTrack = useCallback(() => {
-    const list = queueRef.current.length > 0 ? queueRef.current : TRACKS_DATA;
+    const list = queueRef.current;
+    if (list.length === 0) return;
     const cur = currentTrackRef.current;
     const currentIndex = list.findIndex(
       (t) => String(t.id) === String(cur.id) || (t._id && t._id === cur._id)
@@ -405,7 +404,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => { nextTrackRef.current = nextTrack; }, [nextTrack]);
 
   const prevTrack = useCallback(() => {
-    const list = queueRef.current.length > 0 ? queueRef.current : TRACKS_DATA;
+    const list = queueRef.current;
+    if (list.length === 0) return;
     const cur = currentTrackRef.current;
     const currentIndex = list.findIndex(
       (t) => String(t.id) === String(cur.id) || (t._id && t._id === cur._id)

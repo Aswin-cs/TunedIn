@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSession, signOut } from "next-auth/react";
-import { Track, TRACKS_DATA } from "@/data/tracks";
+import { Track } from "@/data/tracks";
 import { ISong } from "@/models/song.model";
 import { mapSongToTrack } from "@/lib/songAdapter";
 import { useMusicPlayer } from "@/context/MusicPlayerContext";
@@ -88,42 +88,45 @@ export default function HomePage() {
     };
   }, []);
 
-  // Combine DB songs with static audiophile masters (DB songs first!)
-  const combinedTracks = useMemo(() => {
-    if (dbSongs.length === 0) return TRACKS_DATA;
-    // Put MongoDB songs first, followed by curated tracks that don't clash by ID
-    return [...dbSongs, ...TRACKS_DATA];
+  // Real MongoDB songs for the studio tracklist and shelves
+  const displayTracks = useMemo(() => {
+    return dbSongs;
   }, [dbSongs]);
 
-  // Keep global player queue synced with combinedTracks
+  // Keep global player queue synced with real database tracks
   useEffect(() => {
-    if (combinedTracks.length > 0) {
-      setQueue(combinedTracks);
+    if (dbSongs.length > 0) {
+      setQueue(dbSongs);
+      if (
+        currentTrack.id === "standby" ||
+        !dbSongs.some(
+          (s) =>
+            String(s.id) === String(currentTrack.id) ||
+            (s._id && s._id === currentTrack._id)
+        )
+      ) {
+        playTrack(dbSongs[0], false);
+      }
     }
-  }, [combinedTracks, setQueue]);
+  }, [dbSongs, setQueue, currentTrack.id, currentTrack._id, playTrack]);
 
   // Extract all unique genres for filter chips
   const dynamicChips = useMemo(() => {
     const genresSet = new Set<string>(["All"]);
-    // Add genres from DB songs
     dbSongs.forEach((t) => {
       if (t.genre) {
-        t.genre.split(" • ").forEach((g) => {
-          if (g.trim()) genresSet.add(g.trim());
+        t.genre.split(/[•,]/).forEach((g) => {
+          const clean = g.trim();
+          if (clean) genresSet.add(clean);
         });
       }
     });
-    // Add default genres
-    genresSet.add("Vinyl Classics");
-    genresSet.add("Acoustic Masters");
-    genresSet.add("Audiophile FLAC");
-    genresSet.add("Ambient & Spatial");
-    return Array.from(genresSet).slice(0, 8);
+    return Array.from(genresSet).slice(0, 10);
   }, [dbSongs]);
 
   // Filtered tracks based on search query and active genre chip
   const filteredTracks = useMemo(() => {
-    return combinedTracks.filter((track) => {
+    return displayTracks.filter((track) => {
       const q = searchQuery.toLowerCase();
       const matchesSearch =
         track.title.toLowerCase().includes(q) ||
@@ -136,7 +139,7 @@ export default function HomePage() {
 
       return matchesSearch && matchesChip;
     });
-  }, [combinedTracks, searchQuery, activeChip]);
+  }, [displayTracks, searchQuery, activeChip]);
 
   // Track select handler
   const handleTrackSelect = (track: Track) => {
@@ -255,25 +258,10 @@ export default function HomePage() {
               <button
                 type="button"
                 className={`${styles.playlistItem} ${styles.playlistItemActive}`}
+                onClick={() => setActiveChip("All")}
               >
-                <span>Live MongoDB Songs</span>
+                <span>Live Studio Masters</span>
                 <span className={styles.playlistCount}>{dbSongs.length} tracks</span>
-              </button>
-              <button type="button" className={styles.playlistItem}>
-                <span>Late Night Vinyl Sessions</span>
-                <span className={styles.playlistCount}>34 tracks</span>
-              </button>
-              <button type="button" className={styles.playlistItem}>
-                <span>Acoustic Chambers</span>
-                <span className={styles.playlistCount}>18 tracks</span>
-              </button>
-              <button type="button" className={styles.playlistItem}>
-                <span>Analog Warmth &amp; Jazz</span>
-                <span className={styles.playlistCount}>42 tracks</span>
-              </button>
-              <button type="button" className={styles.playlistItem}>
-                <span>Hi-Res Lossless Vault</span>
-                <span className={styles.playlistCount}>65 tracks</span>
               </button>
             </div>
           </div>
@@ -476,56 +464,62 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Curated Media Shelves (Showcases fetched songs & masters) */}
+          {/* Curated Media Shelves (Showcases fetched songs) */}
           <section className={styles.shelfSection}>
             <div className={styles.shelfHeader}>
               <h2 className={styles.shelfTitle}>Cloud Studio Shelves</h2>
               <span className={styles.playlistCount}>
-                {combinedTracks.length} recordings curated
+                {displayTracks.length} recordings curated
               </span>
             </div>
 
-            <div className={styles.cardsGrid}>
-              {combinedTracks.slice(0, 4).map((item) => (
-                <div
-                  key={item.id}
-                  className={styles.mediaCard}
-                  onClick={() => handleTrackSelect(item)}
-                >
-                  <div className={styles.cardArtContainer}>
-                    {item.poster_url ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={item.poster_url}
-                        alt={item.title}
-                        className={styles.cardPosterImage}
-                      />
-                    ) : (
-                      <div className={styles.cardArtPlaceholder}>
-                        <svg width="32" height="32" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" />
+            {displayTracks.length === 0 ? (
+              <div style={{ padding: "2rem", textAlign: "center", color: "#8C7370" }}>
+                <span>No recordings uploaded yet. Add tracks to your studio to get started.</span>
+              </div>
+            ) : (
+              <div className={styles.cardsGrid}>
+                {displayTracks.slice(0, 4).map((item) => (
+                  <div
+                    key={item.id}
+                    className={styles.mediaCard}
+                    onClick={() => handleTrackSelect(item)}
+                  >
+                    <div className={styles.cardArtContainer}>
+                      {item.poster_url ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={item.poster_url}
+                          alt={item.title}
+                          className={styles.cardPosterImage}
+                        />
+                      ) : (
+                        <div className={styles.cardArtPlaceholder}>
+                          <svg width="32" height="32" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" />
+                          </svg>
+                          <span>{item.format}</span>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        className={styles.floatingPlayBtn}
+                        aria-label={`Play ${item.title}`}
+                      >
+                        <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
+                          <path d="M8 5v14l11-7z" />
                         </svg>
-                        <span>{item.format}</span>
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      className={styles.floatingPlayBtn}
-                      aria-label={`Play ${item.title}`}
-                    >
-                      <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M8 5v14l11-7z" />
-                      </svg>
-                    </button>
+                      </button>
+                    </div>
+                    <h3 className={styles.cardTitle}>{item.title}</h3>
+                    <p className={styles.cardArtist}>{item.artist}</p>
+                    <span className={styles.cardFormat}>
+                      {item.format} • {item.rate}
+                    </span>
                   </div>
-                  <h3 className={styles.cardTitle}>{item.title}</h3>
-                  <p className={styles.cardArtist}>{item.artist}</p>
-                  <span className={styles.cardFormat}>
-                    {item.format} • {item.rate}
-                  </span>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* Master Studio Tracklist / Table */}

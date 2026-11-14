@@ -7,6 +7,8 @@ import { useSession, signOut } from "next-auth/react";
 import DragSlider from "@/components/DragSlider";
 import { useMusicPlayer } from "@/context/MusicPlayerContext";
 import { Track } from "@/data/tracks";
+import { ISong } from "@/models/song.model";
+import { mapSongToTrack } from "@/lib/songAdapter";
 import styles from "./profile.module.css";
 
 interface UserProfile {
@@ -19,16 +21,6 @@ interface UserProfile {
   memberSince: string;
   losslessTag: string;
   avatarUrl: string;
-}
-
-interface FavoriteTrack {
-  id: number;
-  title: string;
-  artist: string;
-  album: string;
-  duration: string;
-  durationSeconds: number;
-  imageUrl: string;
 }
 
 interface Playlist {
@@ -49,140 +41,6 @@ const formatMemberSince = (dateStr?: string | Date | null) => {
     return "Oct 2026";
   }
 };
-
-const INITIAL_TRACKS: FavoriteTrack[] = [
-  {
-    id: 1,
-    title: "Resonance & Solitude",
-    artist: "Hildur Guðnadóttir",
-    album: "Orchestral Modulations",
-    duration: "4:12",
-    durationSeconds: 252,
-    imageUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuCqVQlxAlnvizou3jVb1jz2tKoMIqObv98BTwSECYdm7pci1wzbzBfAks3f5aZ3lEi6It4kAIvv4JIxWn3iOo709XmRhhLPO--aCHtJYJH8Znm9f7_SasMeeaF5qaz-EhZdI5e-RsDvo-_6a1XVnT6JJip2hqUooo3ToQldHsrggjA5EqpgQwcEo-U6Y3T7T3VlPQdZMGT1VON5SXZxrtXv9Z85uFnNlsqd3NI_oyJGGCBQUFSPvaNh",
-  },
-  {
-    id: 2,
-    title: "Nostalgia Waves",
-    artist: "The Midnight Sunset",
-    album: "Synth Resonance 2025",
-    duration: "3:15",
-    durationSeconds: 195,
-    imageUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuA4fzFnQ-iczeYyeYE-R3Q3TbPXDJ-c4rIPpp9cBFx0jJOG7MOuEMliVyVTjyp0oeh3km1ullVEZHg3BzyJ9-NDKKE2HtL9FBnfErtZ2I25KgRoXk51IEQPikfUBVk9wDMfh-oY8c7R-ypctkmlvDKQlqZvhgReJLR62sQ1tVi67bLKJ8gi9RWsNcozymE3ncyc_XXJFzF5zuNroD4XJ039mR-E6VxdNlfB3C3WeTI67lcPeKF0abvj",
-  },
-  {
-    id: 3,
-    title: "Solar Echoes",
-    artist: "Nigel Stanford",
-    album: "Cymatics Vol. II",
-    duration: "5:28",
-    durationSeconds: 328,
-    imageUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuBVZE4H2SBZOqZirYqJbPn2_hgYyOK5nAEPJfoNwc0ZVVmdoLTN73BuDLrizaHiPT7VQjSIkB0L5rqpybf9c-aA4-cnSRY3Qv34GknmklS3i7dJ0p9UK6u6Adzh54617u9ZvT3UwMQ1cLb2ehlhYrEKDUjIl_zGK1Kwg2kP0kxxwG4HtosXmPEmwCf5iQyOETeS7zR_kRX7KQ_N1JLqzrfyj6OK3RmCDZTrwt-keL3pDowUQyK8wQ_o",
-  },
-  {
-    id: 4,
-    title: "Subterranean Pulse",
-    artist: "Jon Hopkins",
-    album: "Singularity Suite",
-    duration: "6:04",
-    durationSeconds: 364,
-    imageUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuBHtPDn_uXJB6_CYBnd_K2iy15MbZ0-JaaBOcFxPV-ES_mXv_FZVJsDbvpk9OwAxwQCuiX4jzEGi2pI24Jk7WO4inF9uTIsorLk4Sm_dTTpBfpoVGiGTC1sJCj-LyksXfHiFYvXtyAq0Ecm1ysBr2lzzpBvt5ZpVPsYDIk0uMCNqcmbDI50qg7mvRNRsl2xoBIrAKPAwTbH9zwYfCuQYFUYuMSv0EOvKf9pd7QcQ1q5rSbHl1SqbeOb",
-  },
-  {
-    id: 5,
-    title: "Cascade & Flow",
-    artist: "Nils Frahm",
-    album: "Spaces & Resonance",
-    duration: "4:45",
-    durationSeconds: 285,
-    imageUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuAF_eDKopfd2RrXf2gxaSEd-Iv6HmAEozlvPJeYr-AVt6e_Jf49vtD_Y9Nh6da9cs9HeQu2Z_sjO5KCljgAXOESo6ld7AK4fDcsRsH0nqI2Wa3aTU9HZ6RMM7HGJPqZ1DvPVhvets6mwhCKgxnHJQUw14BpqaeUJv4PB2nzIBWSEC6A-SkhY-QRgk4gaz5ndJlcGiFe6zUolB89-H6mxTJaYbrW2vOreznWsjyTPxW-Fz5oB-j02o32",
-  },
-  {
-    id: 6,
-    title: "Midnight Velocity",
-    artist: "Tycho",
-    album: "Epoch Remasters",
-    duration: "3:52",
-    durationSeconds: 232,
-    imageUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuCMG1leEvmE5Q5uHzQR4GaJEuaAlBw9PcAaK2gd4Mo34tp2HXdqnmO-YdsrpaQwv9aatlD8DqSbUtbd3lapxK_-L5WhIDbZrUXpPxv2ms7EbF6r74EpXcAyEDzaq87BfwHR9E9V1_OeoiNKjDf7dwlQ1vFfeGgGGH2FYztgGstFrglRLoR7_mVFSX3Ep9dh29hXUdfUkLqrd_kYS0j-guZr9IPkHDEdRlEHI0tVJlisbv8TvBnia0hA",
-  },
-];
-
-const PLAYLISTS_DATA: Playlist[] = [
-  {
-    id: "p1",
-    title: "Late Night Synthwave",
-    curator: "Curated by Studio Ensemble",
-    trackCount: 32,
-    duration: "2 hr 14 min",
-    imageUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuA4fzFnQ-iczeYyeYE-R3Q3TbPXDJ-c4rIPpp9cBFx0jJOG7MOuEMliVyVTjyp0oeh3km1ullVEZHg3BzyJ9-NDKKE2HtL9FBnfErtZ2I25KgRoXk51IEQPikfUBVk9wDMfh-oY8c7R-ypctkmlvDKQlqZvhgReJLR62sQ1tVi67bLKJ8gi9RWsNcozymE3ncyc_XXJFzF5zuNroD4XJ039mR-E6VxdNlfB3C3WeTI67lcPeKF0abvj",
-  },
-  {
-    id: "p2",
-    title: "Deep Focus Ambient",
-    curator: "TunedIn Studio Official",
-    trackCount: 45,
-    duration: "3 hr 40 min",
-    imageUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuCqVQlxAlnvizou3jVb1jz2tKoMIqObv98BTwSECYdm7pci1wzbzBfAks3f5aZ3lEi6It4kAIvv4JIxWn3iOo709XmRhhLPO--aCHtJYJH8Znm9f7_SasMeeaF5qaz-EhZdI5e-RsDvo-_6a1XVnT6JJip2hqUooo3ToQldHsrggjA5EqpgQwcEo-U6Y3T7T3VlPQdZMGT1VON5SXZxrtXv9Z85uFnNlsqd3NI_oyJGGCBQUFSPvaNh",
-  },
-  {
-    id: "p3",
-    title: "Acoustic Resonance",
-    curator: "Curated by Master Wave",
-    trackCount: 28,
-    duration: "1 hr 52 min",
-    imageUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuAF_eDKopfd2RrXf2gxaSEd-Iv6HmAEozlvPJeYr-AVt6e_Jf49vtD_Y9Nh6da9cs9HeQu2Z_sjO5KCljgAXOESo6ld7AK4fDcsRsH0nqI2Wa3aTU9HZ6RMM7HGJPqZ1DvPVhvets6mwhCKgxnHJQUw14BpqaeUJv4PB2nzIBWSEC6A-SkhY-QRgk4gaz5ndJlcGiFe6zUolB89-H6mxTJaYbrW2vOreznWsjyTPxW-Fz5oB-j02o32",
-  },
-  {
-    id: "p4",
-    title: "Analog Master Remasters",
-    curator: "SoundLab Curations",
-    trackCount: 19,
-    duration: "1 hr 38 min",
-    imageUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuBVZE4H2SBZOqZirYqJbPn2_hgYyOK5nAEPJfoNwc0ZVVmdoLTN73BuDLrizaHiPT7VQjSIkB0L5rqpybf9c-aA4-cnSRY3Qv34GknmklS3i7dJ0p9UK6u6Adzh54617u9ZvT3UwMQ1cLb2ehlhYrEKDUjIl_zGK1Kwg2kP0kxxwG4HtosXmPEmwCf5iQyOETeS7zR_kRX7KQ_N1JLqzrfyj6OK3RmCDZTrwt-keL3pDowUQyK8wQ_o",
-  },
-];
-
-const mapFavoriteToTrack = (fav: FavoriteTrack): Track => ({
-  id: fav.id,
-  title: fav.title,
-  artist: fav.artist,
-  album: fav.album,
-  duration: fav.duration,
-  durationSeconds: fav.durationSeconds,
-  dateAdded: "Favorites",
-  format: "FLAC",
-  rate: "96kHz / 24-bit",
-  genre: "Studio Favorite",
-  releaseYear: "2026",
-  coverAccent: "#E88C2B",
-  coverSecondary: "#4E0401",
-  vibe: "Warm Analog",
-  lyrics: [],
-  telemetry: {
-    sampleRate: "96kHz",
-    bitDepth: "24-bit",
-    dynamicRange: "118 dB",
-    codec: "FLAC Lossless",
-    channels: "Stereo 2.0",
-    recordingStudio: "Studio Sanctuary",
-    tapeMachine: "Studer A800 24-track",
-    microphones: "Neumann U87 Ai",
-    masterEngineer: "Studio Curator",
-    linerNotes: "Selected from personal lossless favorites archive.",
-  },
-  poster_url: fav.imageUrl,
-  verified: true,
-});
 
 export default function ProfilePage() {
   const { data: session, status } = useSession();
@@ -315,9 +173,34 @@ export default function ProfilePage() {
     }
   }, [session, status]);
 
-  // Tracks state
-  const [tracks, setTracks] = useState<FavoriteTrack[]>(INITIAL_TRACKS);
+  // Tracks and playlists state (connected to MongoDB)
+  const [tracks, setTracks] = useState<Track[]>([]);
+  const [playlists] = useState<Playlist[]>([]);
+  const [isLoadingTracks, setIsLoadingTracks] = useState<boolean>(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Fetch real tracks from MongoDB for profile display
+  useEffect(() => {
+    let isMounted = true;
+    fetch("/api/songs")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.songs) && isMounted) {
+          const mapped: Track[] = data.songs.map((s: ISong) => mapSongToTrack(s));
+          setTracks(mapped);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load tracks for profile:", err);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingTracks(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Audiophile Gear toggles
   const [gearToggles, setGearToggles] = useState({
@@ -385,26 +268,31 @@ export default function ProfilePage() {
     }
   };
 
-  const handleToggleFavorite = (trackId: number, e: React.MouseEvent) => {
+  const handleToggleFavorite = (trackId: number | string, e: React.MouseEvent) => {
     e.stopPropagation();
-    const target = tracks.find((t) => t.id === trackId);
+    const target = tracks.find(
+      (t) => String(t.id) === String(trackId) || (t._id && t._id === trackId)
+    );
     if (!target) return;
 
-    setTracks((prev) => prev.filter((t) => t.id !== trackId));
+    setTracks((prev) =>
+      prev.filter(
+        (t) => String(t.id) !== String(trackId) && (!t._id || t._id !== trackId)
+      )
+    );
     showToast(`Removed "${target.title}" from favorites`);
   };
 
-  const handlePlayTrack = (track: FavoriteTrack) => {
-    playTrack(mapFavoriteToTrack(track), true);
+  const handlePlayTrack = (track: Track) => {
+    playTrack(track, true);
     showToast(`Now playing "${track.title}"`);
   };
 
   const handlePlayAll = () => {
     if (tracks.length > 0) {
-      const mapped = tracks.map(mapFavoriteToTrack);
-      setQueue(mapped);
-      playTrack(mapped[0], true);
-      showToast(`Playing all ${tracks.length} favorite tracks`);
+      setQueue(tracks);
+      playTrack(tracks[0], true);
+      showToast(`Playing all ${tracks.length} recordings`);
     }
   };
 
@@ -1065,73 +953,87 @@ export default function ProfilePage() {
 
                 {/* Tracklist Items */}
                 <div className={styles.trackList} id="track-list">
-                  {tracks.map((track, idx) => {
-                    const isSelected =
-                      String(globalTrack.id) === String(track.id) ||
-                      globalTrack.title === track.title;
-                    const isCurrentPlaying = isSelected && isPlaying;
-                    return (
-                      <div
-                        key={track.id}
-                        className={`${styles.trackRow} ${isSelected ? styles.trackRowActive : ""}`}
-                        onClick={() => handlePlayTrack(track)}
-                      >
-                        {/* Index / Play button on hover */}
-                        <div className={styles.trackIndexCol}>
-                          <span className={styles.trackNumber}>{idx + 1}</span>
-                          <button
-                            type="button"
-                            className={styles.trackPlayIcon}
-                            title={isCurrentPlaying ? `Pause ${track.title}` : `Play ${track.title}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (isCurrentPlaying) {
-                                togglePlay();
-                              } else {
-                                handlePlayTrack(track);
-                              }
-                            }}
-                          >
-                            <span className="material-symbols-outlined">
-                              {isCurrentPlaying ? "pause_circle" : "play_circle"}
-                            </span>
-                          </button>
-                        </div>
-
-                        {/* Title & Artist & Album Cover */}
-                        <div className={styles.trackInfoCol}>
-                          <div className={styles.trackThumb}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={track.imageUrl}
-                              alt={track.title}
-                              className={styles.trackThumbImg}
-                            />
+                  {isLoadingTracks ? (
+                    <div className={styles.emptyStateContainer}>
+                      <span className={`material-symbols-outlined ${styles.emptyStateIcon}`}>sync</span>
+                      <p className={styles.emptyStateText}>Loading your master recordings...</p>
+                    </div>
+                  ) : tracks.length === 0 ? (
+                    <div className={styles.emptyStateContainer}>
+                      <span className={`material-symbols-outlined ${styles.emptyStateIcon}`}>music_off</span>
+                      <p className={styles.emptyStateText}>
+                        No recordings found in your sanctuary. Upload songs to get started.
+                      </p>
+                    </div>
+                  ) : (
+                    tracks.map((track, idx) => {
+                      const isSelected =
+                        String(globalTrack.id) === String(track.id) ||
+                        globalTrack.title === track.title;
+                      const isCurrentPlaying = isSelected && isPlaying;
+                      return (
+                        <div
+                          key={track.id}
+                          className={`${styles.trackRow} ${isSelected ? styles.trackRowActive : ""}`}
+                          onClick={() => handlePlayTrack(track)}
+                        >
+                          {/* Index / Play button on hover */}
+                          <div className={styles.trackIndexCol}>
+                            <span className={styles.trackNumber}>{idx + 1}</span>
+                            <button
+                              type="button"
+                              className={styles.trackPlayIcon}
+                              title={isCurrentPlaying ? `Pause ${track.title}` : `Play ${track.title}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (isCurrentPlaying) {
+                                  togglePlay();
+                                } else {
+                                  handlePlayTrack(track);
+                                }
+                              }}
+                            >
+                              <span className="material-symbols-outlined">
+                                {isCurrentPlaying ? "pause_circle" : "play_circle"}
+                              </span>
+                            </button>
                           </div>
-                          <div className={styles.trackMeta}>
-                            <span className={styles.trackTitle}>{track.title}</span>
-                            <span className={styles.trackArtist}>{track.artist}</span>
+
+                          {/* Title & Artist & Album Cover */}
+                          <div className={styles.trackInfoCol}>
+                            <div className={styles.trackThumb}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={track.poster_url || "/music-logo-orbit.svg"}
+                                alt={track.title}
+                                className={styles.trackThumbImg}
+                              />
+                            </div>
+                            <div className={styles.trackMeta}>
+                              <span className={styles.trackTitle}>{track.title}</span>
+                              <span className={styles.trackArtist}>{track.artist}</span>
+                            </div>
+                          </div>
+
+                          {/* Album Column */}
+                          <div className={styles.trackAlbumCol}>{track.album}</div>
+
+                          {/* Duration & Favorite Action */}
+                          <div className={styles.trackActionsCol}>
+                            <span className={styles.trackDuration}>{track.duration}</span>
+                            <button
+                              type="button"
+                              className={styles.heartBtn}
+                              onClick={(e) => handleToggleFavorite(track.id, e)}
+                              title="Remove from favorites"
+                            >
+                              <span className="material-symbols-outlined">favorite</span>
+                            </button>
                           </div>
                         </div>
-
-                        {/* Album Column */}
-                        <div className={styles.trackAlbumCol}>{track.album}</div>
-
-                        {/* Duration & Favorite Action */}
-                        <div className={styles.trackActionsCol}>
-                          <span className={styles.trackDuration}>{track.duration}</span>
-                          <button
-                            type="button"
-                            className={styles.heartBtn}
-                            onClick={(e) => handleToggleFavorite(track.id, e)}
-                            title="Remove from favorites"
-                          >
-                            <span className="material-symbols-outlined">favorite</span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })
+                  )}
                 </div>
               </section>
 
@@ -1148,7 +1050,7 @@ export default function ProfilePage() {
                       <div className={styles.titleWithPill}>
                         <h2 className={styles.sectionTitle}>Favorite Playlists</h2>
                         <span className={styles.countPill}>
-                          {PLAYLISTS_DATA.length} collections
+                          {playlists.length} collections
                         </span>
                       </div>
                       <p className={styles.sectionSubtitle}>
@@ -1164,45 +1066,54 @@ export default function ProfilePage() {
                 </div>
 
                 <div className={styles.playlistsGrid}>
-                  {PLAYLISTS_DATA.map((playlist) => (
-                    <div
-                      key={playlist.id}
-                      className={styles.playlistCard}
-                      onClick={() => {
-                        showToast(`Selected playlist "${playlist.title}"`);
-                        handlePlayAll();
-                      }}
-                    >
-                      <div className={styles.playlistCoverWrapper}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={playlist.imageUrl}
-                          alt={playlist.title}
-                          className={styles.playlistCoverImg}
-                        />
-                        <button
-                          type="button"
-                          className={styles.playlistPlayHoverBtn}
-                          title={`Play ${playlist.title}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            showToast(`Playing playlist "${playlist.title}"`);
-                            handlePlayAll();
-                          }}
-                        >
-                          <span className="material-symbols-outlined">play_arrow</span>
-                        </button>
-                      </div>
-
-                      <h3 className={styles.playlistTitle}>{playlist.title}</h3>
-                      <p className={styles.playlistCurator}>{playlist.curator}</p>
-
-                      <div className={styles.playlistFooter}>
-                        <span>{playlist.trackCount} tracks</span>
-                        <span>{playlist.duration}</span>
-                      </div>
+                  {playlists.length === 0 ? (
+                    <div className={styles.emptyStateContainer} style={{ gridColumn: "1 / -1" }}>
+                      <span className={`material-symbols-outlined ${styles.emptyStateIcon}`}>playlist_play</span>
+                      <p className={styles.emptyStateText}>
+                        No playlists created yet. Create custom playlists to organize your master recordings.
+                      </p>
                     </div>
-                  ))}
+                  ) : (
+                    playlists.map((playlist) => (
+                      <div
+                        key={playlist.id}
+                        className={styles.playlistCard}
+                        onClick={() => {
+                          showToast(`Selected playlist "${playlist.title}"`);
+                          handlePlayAll();
+                        }}
+                      >
+                        <div className={styles.playlistCoverWrapper}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={playlist.imageUrl}
+                            alt={playlist.title}
+                            className={styles.playlistCoverImg}
+                          />
+                          <button
+                            type="button"
+                            className={styles.playlistPlayHoverBtn}
+                            title={`Play ${playlist.title}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              showToast(`Playing playlist "${playlist.title}"`);
+                              handlePlayAll();
+                            }}
+                          >
+                            <span className="material-symbols-outlined">play_arrow</span>
+                          </button>
+                        </div>
+
+                        <h3 className={styles.playlistTitle}>{playlist.title}</h3>
+                        <p className={styles.playlistCurator}>{playlist.curator}</p>
+
+                        <div className={styles.playlistFooter}>
+                          <span>{playlist.trackCount} tracks</span>
+                          <span>{playlist.duration}</span>
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </section>
             </>

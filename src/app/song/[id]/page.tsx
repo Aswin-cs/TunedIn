@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { TRACKS_DATA, Track } from "@/data/tracks";
+import { Track } from "@/data/tracks";
 import { connectDb } from "@/config/connectDb";
 import { Song, ISong } from "@/models/song.model";
 import { mapSongToTrack } from "@/lib/songAdapter";
@@ -14,12 +15,6 @@ interface SongPageProps {
 }
 
 async function getTrackById(id: string): Promise<Track> {
-  const numericId = parseInt(id, 10);
-  if (!isNaN(numericId) && numericId.toString() === id) {
-    const staticTrack = TRACKS_DATA.find((t) => t.id === numericId);
-    if (staticTrack) return staticTrack;
-  }
-
   try {
     await connectDb();
     if (mongoose.Types.ObjectId.isValid(id)) {
@@ -34,7 +29,7 @@ async function getTrackById(id: string): Promise<Track> {
     console.error("Failed to load song from database:", error);
   }
 
-  return TRACKS_DATA[0];
+  notFound();
 }
 
 export async function generateMetadata({
