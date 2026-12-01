@@ -21,7 +21,7 @@ interface SongPlayerClientProps {
 
 export default function SongPlayerClient({ initialTrack }: SongPlayerClientProps) {
   const router = useRouter();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
 
   const {
     currentTrack: globalTrack,
