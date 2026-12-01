@@ -7,6 +7,11 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Track } from "@/data/tracks";
 import { useMusicPlayer } from "@/context/MusicPlayerContext";
+import {
+  extractPosterColors,
+  buildFallbackPalette,
+  PosterPalette,
+} from "@/lib/extractPosterColors";
 import DragSlider from "@/components/DragSlider";
 import styles from "./song.module.css";
 
@@ -61,6 +66,27 @@ export default function SongPlayerClient({ initialTrack }: SongPlayerClientProps
 
   const currentTrack = isMatchingTrack ? globalTrack : initialTrack;
   const posterFailed = Boolean(currentTrack.poster_url && failedPosterUrl === currentTrack.poster_url);
+
+  const [posterPalette, setPosterPalette] = useState<PosterPalette>(() =>
+    buildFallbackPalette(initialTrack.coverAccent, initialTrack.coverSecondary)
+  );
+
+  // Extract dominant colors from the active song's poster image for animated gradient background
+  useEffect(() => {
+    let active = true;
+    extractPosterColors(
+      currentTrack.poster_url,
+      currentTrack.coverAccent,
+      currentTrack.coverSecondary
+    ).then((palette) => {
+      if (active) {
+        setPosterPalette(palette);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentTrack.poster_url, currentTrack.coverAccent, currentTrack.coverSecondary]);
 
   // On mount or route param change: if global player is not playing this track, queue it
   useEffect(() => {
@@ -173,16 +199,27 @@ export default function SongPlayerClient({ initialTrack }: SongPlayerClientProps
     "--theme-text-high": currentTheme.textHigh,
     "--theme-text-medium": currentTheme.textMedium,
     "--theme-text-muted": currentTheme.textMuted,
+    "--poster-rgb-1": posterPalette.primaryRgb,
+    "--poster-rgb-2": posterPalette.secondaryRgb,
+    "--poster-rgb-3": posterPalette.tertiaryRgb,
+    "--poster-hex-1": posterPalette.primaryHex,
+    "--poster-hex-2": posterPalette.secondaryHex,
+    "--poster-hex-3": posterPalette.tertiaryHex,
   } as React.CSSProperties;
 
   return (
     <div className={styles.pageContainer} style={dynamicThemeStyles}>
       {/* ============================================================== */}
-      {/* 1. ATMOSPHERIC AMBIENT BACKDROP                                */}
+      {/* 1. ATMOSPHERIC POSTER-DERIVED ANIMATED GRADIENT BACKDROP       */}
       {/* ============================================================== */}
-      <div className={styles.ambientBackdrop} aria-hidden="true">
+      <div
+        className={`${styles.ambientBackdrop} ${isPlaying ? styles.ambientBackdropPlaying : ""}`}
+        aria-hidden="true"
+      >
+        <div className={styles.ambientMesh} />
         <div className={styles.ambientGlowPrimary} />
         <div className={styles.ambientGlowSecondary} />
+        <div className={styles.ambientGlowTertiary} />
       </div>
 
       {/* ============================================================== */}
@@ -252,10 +289,10 @@ export default function SongPlayerClient({ initialTrack }: SongPlayerClientProps
           </button>
 
           <Link href="/profile" className={styles.actionIconBtn} title="My Acoustic Profile" aria-label="My Acoustic Profile">
-            {session?.user && ((session.user as any).avatar || session.user.image) && !playerAvatarFailed ? (
+            {session?.user && ((session.user as { avatar?: string; image?: string | null }).avatar || session.user.image) && !playerAvatarFailed ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
-                src={((session.user as any).avatar || session.user.image) as string}
+                src={((session.user as { avatar?: string; image?: string | null }).avatar || session.user.image) as string}
                 alt="Profile"
                 referrerPolicy="no-referrer"
                 style={{ width: "22px", height: "22px", borderRadius: "50%", objectFit: "cover" }}
